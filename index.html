@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>scamz | FSOCIETY TERMINAL</title>
+    <style>
+        #footer-credits {
+             position: fixed;
+             bottom: 20px;
+             left: 20px;
+             font-family: 'Courier New', Courier, monospace;
+             color: #0f0; 
+             font-size: 14px;
+             opacity: 1;
+    
+        }
+
+        #footer-credits::after {
+            content:"|";
+            animation: blink 1s infinite;
+
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        :root {
+            --term-green: #00ff41;
+            --term-red: #ff0000;
+            --term-bg: #050505;
+            --glow: 0 0 8px rgba(0, 255, 65, 0.6);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            background-color: var(--term-bg);
+            color: var(--term-green);
+            font-family: 'Courier New', Courier, monospace;
+            height: 100%;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            
+        }
+           
+        
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            z-index: 10;
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        #terminal {
+            padding: 30px;
+            flex-grow: 1;
+            overflow-y: auto;
+            position: relative;
+            z-index: 1;
+            scrollbar-width: none;
+            text-shadow: var(--glow);
+        }
+
+        #terminal::-webkit-scrollbar {
+            display: none;
+        }
+
+        .line {
+            margin: 6px 0;
+            white-space: pre-wrap;
+            line-height: 1.3;
+        }
+
+        .input-line {
+            display: flex;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .prompt {
+            color: var(--term-red);
+            font-weight: bold;
+            margin-right: 12px;
+            text-shadow: 0 0 5px var(--term-red);
+        }
+
+        #user-input {
+            background: transparent;
+            border: none;
+            color: var(--term-green);
+            font-family: inherit;
+            font-size: 1.1em;
+            outline: none;
+            flex-grow: 1;
+            caret-color: var(--term-green);
+        }
+
+        .system-msg {
+            color: #777;
+            font-style: italic;
+        }
+
+        .error {
+            color: #ff4d4d;
+        }
+
+        .ascii-art {
+            color: var(--term-red);
+            font-size: 10px;
+            margin-bottom: 25px;
+            text-shadow: 0 0 10px var(--term-red);
+        }
+
+        .card {
+            border: 1px dashed var(--term-green);
+            padding: 15px;
+            margin: 10px 0;
+            background: rgba(0, 255, 65, 0.05);
+            width: fit-content;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .highlight {
+            color: #fff;
+            background: rgba(0, 255, 65, 0.2);
+            padding: 0 4px;
+        }
+
+        @keyframes glitch {
+            0% { clip: rect(44px, 9999px, 56px, 0); }
+            10% { clip: rect(12px, 9999px, 30px, 0); }
+            20% { clip: rect(80px, 9999px, 100px, 0); }
+            30% { clip: rect(20px, 9999px, 40px, 0); }
+            100% { clip: rect(0, 0, 0, 0); }
+        }
+
+        .glitch-text {
+            animation: glitch 1s infinite alternate-reverse;
+            display: inline-block;
+            color: var(--term-red);
+        }
+
+        .corrupted {
+            color: #555;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        #audio-status {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            font-size: 0.8em;
+            color: #333;
+            z-index: 100;
+        }
+    </style>
+</head>
+
+
+<body>
+
+    <div id="footer-credits"></div>
+
+
+
+<audio id="bg-music" loop>
+    <source src="Untitled.mp3" type="audio/mp4">
+    Votre navigateur ne supporte pas l'élément audio.
+</audio>
+
+<audio id="access-granted-sound">
+    <source src="BIP.mp3" type="audio/mpeg">
+</audio>
+
+<div id="audio-status">[AUDIO: WAITING FOR USER INTERACTION]</div>
+
+<div id="terminal">
+    <div id="boot-sequence"></div>
+    <div id="main-ui" style="display: none;">
+        <div class="ascii-art">
+<pre>
+  ______  _____  ____   _____ _____ ______ _______ __     __
+ |  ____|/ ____|/ __ \ / ____|_   _|  ____|__   __\ \   / /
+ | |__  | (___ | |  | | |      | | | |__     | |   \ \_/ / 
+ |  __|  \___ \| |  | | |      | | |  __|    | |    \   /  
+ | |     ____) | |__| | |____ _| |_| |____   | |     | |   
+ |_|    |_____/ \____/ \_____|_____|______|  |_|     |_|   
+</pre>
+        </div>
+        <div id="history">
+            <div class="line">Bienvenue, <span class="highlight">scamz</span>. Le système est à toi.</div>
+            <div class="line system-msg">Tapez <b>/help</b> pour explorer les modules disponibles.</div>
+        </div>
+        <div class="input-line">
+            <span class="prompt">scamz@fsociety:~$</span>
+            <input type="text" id="user-input" autofocus autocomplete="off" spellcheck="false">
+        </div>
+    </div>
+</div>
+
+<script>
+
+    let ctfActive = false;
+
+    const input = document.getElementById('user-input');
+    const history = document.getElementById('history');
+    const terminal = document.getElementById('terminal');
+    const bootSeq = document.getElementById('boot-sequence');
+    const mainUI = document.getElementById('main-ui');
+    const bgMusic = document.getElementById('bg-music');
+    const audioStatus = document.getElementById('audio-status');
+    const accessSound = document.getElementById('access-granted-sound');
+    const ctfFlag = "RlNPQ0lFVFl7NExEM1JTME5fUjE3RX0=";
+
+    let audioStarted = false;
+
+   
+    function startAudio() {
+        if (!audioStarted) {
+            bgMusic.play().then(() => {
+                audioStarted = true;
+                audioStatus.textContent = "[AUDIO: ACTIVE]";
+                audioStatus.style.color = "var(--term-green)";
+                setTimeout(() => audioStatus.style.opacity = "0", 3000);
+            }).catch(e => {
+                console.log("Audio play blocked or failed:", e);
+            });
+        }
+    }
+
+  
+    const bootMessages = [
+        "> INITIALIZING FSOCIETY KERNEL 4.0...",
+        "> LOADING EXPLOIT FRAMEWORK...",
+        "> BYPASSING DOUBLE AUTHENTICATION...",
+        "> ACCESS GRANTED: UID 0 (scamz)",
+        "> DECRYPTING INTERFACE..."
+    ];
+
+    async function runBoot() {
+        for (const msg of bootMessages) {
+            const l = document.createElement('div');
+            l.className = 'line system-msg';
+            l.textContent = msg;
+            bootSeq.appendChild(l);
+            await new Promise(r => setTimeout(r, 400));
+        }
+        await new Promise(r => setTimeout(r, 500));
+        bootSeq.style.display = 'none';
+        mainUI.style.display = 'block';
+        input.focus();
+    }
+
+    const commands = {
+        '/help': `Commandes de navigation :<br>
+                  - <span class="highlight">/social</span> : Mes coordonnées (Discord/Telegram)<br>
+                  - <span class="highlight">/about</span> : Accéder au dossier confidentiel<br>
+                  - <span class="highlight">/projects</span> : Mes travaux en cours<br>
+                  - <span class="highlight">/ctf</span> : Relever le défi fsociety<br>
+                  - <span class="highlight">/clear</span> : Nettoyer la console<br>
+                  - <span class="highlight">/hack</span> : [CLASSIFIÉ]<br>
+                  - <span class="highlight">/decrypt</span> : Forcer l'accès aux fichiers cryptés<br>
+                  - <span class="highlight">/guns</span> : Accéder au profil d'armement <br>
+                  - <span class="highlight">/whoami</span> : Analyser l'identité du sujet`,
+
+
+            '/guns': () => {
+    if (typeof playSound === 'function') playSound('sound-success'); 
+    addLine("Liaison satellite établie avec guns.lol...", "highlight");
+    setTimeout(() => window.open("https://guns.lol/scamz", "_blank"), 1200);
+    return null;
+},
+
+            '/about': `
+            <div class="card" style="border-left: 3px solid var(--term-green); background: rgba(0, 255, 0, 0.05);">
+                <b class="glitch-text">[ DOSSIER DE RENSEIGNEMENTS : CONFIDENTIEL ]</b><br><br>
+                <span class="system-msg">SUJET :</span> scamz<br>
+                <span class="system-msg">RÔLE :</span> Développeur Full-Stack / Sécurité Offensive<br>
+                <span class="system-msg">LOCALISATION :</span> [DONNÉES CHIFFRÉES]<br><br>
+                
+                <p><b>BIO :</b><br>
+                Passionné par l'architecture des systèmes et l'automatisation. 
+                Je construis des interfaces minimalistes et des outils robustes. 
+                Mon code ne se contente pas de fonctionner, il résout des problèmes.</p>
+                
+                <b>COMPÉTENCES :</b><br>
+                - <span class="highlight">Langages</span> : JavaScript, Python, C++<br>
+                - <span class="highlight">Outils</span> : Terminal Linux, Git, Docker<br>
+                - <span class="highlight">Focus</span> : UI/UX sombre, Cybersécurité<br><br>
+                
+                <i style="font-size: 0.8em; color: #777;">"Certaines personnes voient des murs. Je vois des portes déverrouillées."</i>
+            </div>`,      
+
+           '/decrypt': () => {
+    let secret = "LA_DEMOCRATIE_A_ETE_PIRATEE";
+    let chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*";
+    let display = secret.split('').map(() => chars[Math.floor(Math.random() * chars.length)]).join('');
+    
+    addLine(`[ TENTATIVE DE DÉCRYPTAGE ]`, "system-msg");
+    let lineId = Date.now(); 
+    addLine(`<span id="decrypt-${lineId}">${display}</span>`);
+
+    let iterations = 0;
+    const interval = setInterval(() => {
+        let current = secret.split('').map((char, index) => {
+            if (index < iterations) return char;
+            return chars[Math.floor(Math.random() * chars.length)];
+        }).join('');
+        
+        document.getElementById(`decrypt-${lineId}`).innerText = current;
+        if (iterations >= secret.length) clearInterval(interval);
+        iterations += 0.5; 
+    }, 50);
+    return null; 
+},
+
+         '/exit': () => {
+    let count = 3;
+    const interval = setInterval(() => {
+        if (count > 0) {
+            addLine(`[ALERTE] INTRUSION DÉTECTÉE PAR LE FBI - EFFACEMENT DANS ${count}...`, "error");
+            document.body.style.backgroundColor = count % 2 === 0 ? "#440000" : "#000";
+            count--;
+        } else {
+            clearInterval(interval);
+            document.body.innerHTML = `<div style="background:#000; color:#f00; height:100vh; display:flex; align-items:center; justify-content:center; font-family:monospace; font-size:2em; text-align:center;">[ SYSTÈME NETTOYÉ ]<br>Toute trace a été effacée.</div>`;
+            setTimeout(() => location.reload(), 3000);
+        }
+    }, 1000);
+    return "Initialisation du protocole d'urgence...";
+},
+           
+         
+
+          '/whoami': () => {
+            const profiles = [
+                {
+                    name: "Elliot Alderson",
+                    status: "FRAGMENTÉ",
+                    quote: "Je ne suis pas une personne, je suis un glitch dans votre réalité.",
+                    id: "#0_UNRELIABLE_NARRATOR"
+                },
+                {
+                    name: "Mr. Robot",
+                    status: "AGRESSIF",
+                    quote: "Le contrôle est une illusion. La révolution est la seule sortie.",
+                    id: "#1_INSTIGATOR"
+                },
+                {
+                    name: "scamz",
+                    status: "ANONYME",
+                    quote: "Le monde est un système. Je suis le correcteur de bugs.",
+                    id: "#USER_DEVELOPER"
+                },
+                {
+                    name: "The Mastermind",
+                    status: "DOMINANT",
+                    quote: "Je suis celui qui a créé tout ce que vous voyez ici.",
+                    id: "#ROOT_ACCESS"
+                }
+            ];
+
+            
+            const profile = profiles[Math.floor(Math.random() * profiles.length)];
+            
+            return `
+            <div class="card" style="margin-top: 10px; border-left: 3px solid var(--term-red);">
+                <b class="glitch-text">[ ANALYSE D'IDENTITÉ : ${profile.name} ]</b><br><br>
+                SYSTÈME_ID : <span class="highlight">${profile.id}</span><br>
+                ÉTAT : <span class="corrupted">${profile.status}</span><br><br>
+                <i>"${profile.quote}"</i>
+            </div>`;
+        },        
+
+         '/social': `
+            <div class="card" style="border-color: var(--term-red); background: rgba(255, 0, 0, 0.1);">
+                <b class="glitch-text">[ RÉCUPÉRATION DES EMPREINTES NUMÉRIQUES ]</b><br><br>
+                <span class="system-msg">Cible : scamz</span><br>
+                <span class="system-msg">Statut : Surveillé</span><br><br>
+                
+                <table style="width: 100%; border-spacing: 5px; font-family: inherit;">
+                    <tr>
+                        <td><span class="highlight">DISCORD</span></td>
+                        <td><span style="color:white;">scamzuhq</span></td>
+                        <td style="color:var(--term-red)">[ TRACÉ ]</td>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">TELEGRAM</span></td>
+                        <td><span style="color:white;">@scamzuhq</span></td>
+                        <td style="color:var(--term-red)">[ TRACÉ ]</td>
+                    </tr>
+                    <tr>
+                        <td><span class="highlight">GITHUB</span></td>
+                        <td><span style="color:white;">scamzuhq0x</span></td>
+                        <td style="color:var(--term-red)">[ PUBLIC ]</td>
+                    </tr>
+                </table>
+                <br>
+                <div style="width: 100%; background: #222; height: 2px; position: relative;">
+                    <div style="width: 85%; background: var(--term-red); height: 100%; box-shadow: 0 0 8px var(--term-red);"></div>
+                </div>
+                <i style="font-size: 0.8em; color: #555; display: block; margin-top: 10px;">
+                   LOG_ERROR: Impossible de masquer l'origine.
+                </i>
+            </div>`,       
+
+        '/ctf': () => {
+            ctfActive = true;
+            return `
+            <div class="card">
+                <b class="glitch-text">[ MISSION : INTERCEPTER LE PAQUET ]</b><br><br>
+                Un message crypté a été intercepté sur les serveurs d'E-Corp.<br>
+                Format du flag : <span class="highlight">FSOCIETY{...}</span><br><br>
+                MESSAGE : <span class="corrupted">"6.19.15.3.9.5.20.25... n'est pas la clé. Regardez dans le DOM."</span><br>
+                <i>Indice : Inspectez le code source et cherchez un commentaire caché.</i>
+            </div>`;
+        },
+
+        
+        '/projects': "Chargement de la liste... <br>1. Project Dark-Pony (Infiltration)<br>2. E-Corp Data Eraser (Finalisé)<br>3. Steel Mountain Bypass (Beta)",
+
+        '/clear': () => { history.innerHTML = ''; return ''; },
+
+        '/hack': () => {
+            let i = 0;
+            const steps = ["Scan...", "Exploitation...", "Privilege Escalation...", "ROOT ACCESS!"];
+            const interval = setInterval(() => {
+                if(i < steps.length) {
+                    addLine(`[EXE] ${steps[i]}`, 'system-msg');
+                    i++;
+                } else {
+                    clearInterval(interval);
+                    addLine("SYSTEM COMPROMISED", "glitch-text");
+                }
+            }, 600);
+            return "Démarrage de l'attaque...";
+        }
+    };
+
+    function simulateBug() {
+        addLine("CRITICAL_SYSTEM_ERROR: MEMORY_SEGMENTATION_FAULT at 0x004F32", "error");
+        addLine("Attempting to recover corrupted sectors...", "system-msg");
+        
+        setTimeout(() => {
+            addLine("01001000 01100101 01101100 01110000", "corrupted");
+            setTimeout(() => {
+                addLine(`
+                    <div class="card">
+                        <b class="glitch-text">[ DOSSIER CORROMPU : scamz ]</b><br>
+                        <b>LOG_ID</b> : #404_NOT_FOUND<br>
+                        <b>STATUS</b> : <span class="glitch-text">ERROR</span><br><br>
+                        <i>"Un bug n'est jamais juste une erreur. C'est une porte. 
+                        Je ne suis pas une personne, je suis un glitch dans votre réalité."</i>
+                    </div>
+                `);
+                addLine("System stabilized. Partial access granted.", "system-msg");
+            }, 800);
+        }, 600);
+    }
+
+    function addLine(text, type = '') {
+        const line = document.createElement('div');
+        line.className = 'line ' + type;
+        line.innerHTML = text;
+        history.appendChild(line);
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+
+input.addEventListener('keydown', (e) => {
+    startAudio();
+
+    if (e.key === 'Enter') {
+        const val = input.value.trim(); 
+        const lowerVal = val.toLowerCase();
+        
+        addLine(`<span class="prompt">scamz@fsociety:~$</span> ${val}`);
+        
+        
+        if (typeof ctfActive !== 'undefined' && ctfActive && btoa(val) === ctfFlag) {
+            
+           
+            if (typeof accessSound !== 'undefined') {
+                accessSound.play().catch(err => console.log("Audio en attente d'interaction"));
+            }
+
+            
+            document.body.style.backgroundColor = "#004411";
+            setTimeout(() => document.body.style.backgroundColor = "var(--term-bg)", 200);
+
+            addLine("DÉCRYPTAGE RÉUSSI...", "system-msg");
+            
+            setTimeout(() => {
+                addLine("FÉLICITATIONS... VOUS ÊTES MAINTENANT UN MEMBRE DE FSOCIETY.", "glitch-text");
+                
+                addLine("<div class='card'><b>[ ACCÈS ARCHIVES SECRÈTES ]</b><br>Identifiant : <i>Elliot_A</i><br>Message : <i>Le monde est une illusion, scamz est la seule réalité.</i></div>");
+                ctfActive = false; 
+            }, 1000);
+
+        } 
+        
+        else if (commands[lowerVal]) {
+            const result = typeof commands[lowerVal] === 'function' ? commands[lowerVal]() : commands[lowerVal];
+            if (result) addLine(result);
+        } 
+        
+        else if (val !== '') {
+            addLine(`Commande inconnue: '${val}'. Tapez /help pour les options.`, 'error');
+        }
+
+        input.value = ''; 
+    }
+});
+
+    
+    document.addEventListener('click', () => {
+        startAudio();
+        input.focus();
+    });
+
+    window.onload = runBoot;
+    const footerElement = document.getElementById('footer-credits');
+    const creditText = "dev by scamz";
+    let index = 0;
+
+    function typeWriter() {
+        if (index < creditText.length) {
+            footerElement.innerHTML += creditText.charAt(index);
+            index++;
+            setTimeout(typeWriter, 150)
+        }
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+    typeWriter();
+    });
+
+setInterval(() => {
+    const logs = [
+        "Scan de port furtif détecté : 192.168.1.254",
+        "Paquet chiffré intercepté sur le nœud E-Corp.",
+        "Température du CPU : 42°C. Refroidissement actif.",
+        "Signal Dark Army : [ SIGNAL PERDU ]",
+        "Mise à jour des tables de routage terminée."
+    ];
+    if (typeof addLine === 'function') {
+        const randomLog = logs[Math.floor(Math.random() * logs.length)];
+        addLine(`[SYS] ${randomLog}`, "system-msg");
+    }
+}, 45000); 
+
+</script>
+</body>
+
+</html>
